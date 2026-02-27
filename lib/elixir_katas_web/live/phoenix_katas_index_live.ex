@@ -88,7 +88,7 @@ defmodule ElixirKatasWeb.PhoenixKatasIndexLive do
     ~H"""
     <div class="max-w-4xl mx-auto py-8">
       <h1 class="text-3xl font-bold mb-4 text-gray-900 dark:text-white">
-        Phoenix Katas
+        Phoenix Web Katas
       </h1>
       <p class="text-lg text-gray-600 dark:text-gray-300 mb-6">
         Learn the Phoenix framework from the ground up. Select a kata from the sidebar or the list below.
