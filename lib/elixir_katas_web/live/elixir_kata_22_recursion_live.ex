@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata22RecursionLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
   @examples [
     %{
       id: "factorial",
@@ -565,7 +567,7 @@ defmodule ElixirKatasWeb.ElixirKata22RecursionLive do
 
   defp build_call_stack("sum", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
 
       if is_list(list) and Enum.all?(list, &is_number/1) do
         {frames, result} = sum_frames(list, 0)
@@ -580,7 +582,7 @@ defmodule ElixirKatasWeb.ElixirKata22RecursionLive do
 
   defp build_call_stack("length", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
 
       if is_list(list) do
         {frames, result} = length_frames(list, 0)
@@ -595,7 +597,7 @@ defmodule ElixirKatasWeb.ElixirKata22RecursionLive do
 
   defp build_call_stack("reverse", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
 
       if is_list(list) do
         {frames, result} = reverse_frames(list, 0)

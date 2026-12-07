@@ -1,6 +1,11 @@
 defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
+  # Atoms the shape test inputs use; SafeLiteral only reads atoms that exist.
+  @shape_atoms [:circle, :rectangle, :triangle, :hexagon]
+
   @modules [
     %{
       id: "greeter",
@@ -744,7 +749,7 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
 
   defp evaluate_fn("sum_1", input) do
     try do
-      {result, _} = Code.eval_string("Enum.sum(#{input})")
+      {:ok, result} = SafeLiteral.call("&Enum.sum/1", input)
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid list"}
@@ -753,7 +758,7 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
 
   defp evaluate_fn("sum_2", input) do
     try do
-      {result, _} = Code.eval_string("(fn a, b -> a + b end).(#{input})")
+      {:ok, result} = SafeLiteral.call("fn a, b -> a + b end", input)
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid numbers"}
@@ -763,17 +768,19 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
   defp evaluate_fn("factorial_1", input) do
     try do
       {n, _} = Integer.parse(String.trim(input))
+      # Bounded so a huge n cannot tie up the server.
+      true = n in 0..1000
       result = Enum.reduce(1..max(n, 1), 1, &(&1 * &2))
       result = if n == 0, do: 1, else: result
       {:ok, inspect(result)}
     rescue
-      _ -> {:error, "Invalid number"}
+      _ -> {:error, "Enter a whole number from 0 to 1000"}
     end
   end
 
   defp evaluate_fn("clamp_3", input) do
     try do
-      {result, _} = Code.eval_string("(fn val, mn, mx -> min(max(val, mn), mx) end).(#{input})")
+      {:ok, result} = SafeLiteral.call("fn val, mn, mx -> min(max(val, mn), mx) end", input)
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid arguments"}
@@ -782,14 +789,19 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
 
   defp evaluate_fn("area_1", input) do
     try do
-      {result, _} = Code.eval_string("""
-      (fn
-        {:circle, r} -> 3.14159 * r * r
-        {:rectangle, w, h} -> w * h
-        {:triangle, b, h} -> 0.5 * b * h
-        _ -> {:error, :unknown_shape}
-      end).(#{input})
-      """)
+      {:ok, result} =
+        SafeLiteral.call(
+          """
+          fn
+            {:circle, r} -> 3.14159 * r * r
+            {:rectangle, w, h} -> w * h
+            {:triangle, b, h} -> 0.5 * b * h
+            _ -> {:error, :unknown_shape}
+          end
+          """,
+          input,
+          atoms: @shape_atoms
+        )
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid shape tuple"}
@@ -798,13 +810,18 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
 
   defp evaluate_fn("describe_1", input) do
     try do
-      {result, _} = Code.eval_string("""
-      (fn
-        {:circle, r} -> "Circle with radius \#{r}"
-        {:rectangle, w, h} -> "Rectangle \#{w}x\#{h}"
-        other -> "Unknown shape: \#{inspect(other)}"
-      end).(#{input})
-      """)
+      {:ok, result} =
+        SafeLiteral.call(
+          """
+          fn
+            {:circle, r} -> "Circle with radius \#{r}"
+            {:rectangle, w, h} -> "Rectangle \#{w}x\#{h}"
+            other -> "Unknown shape: \#{inspect(other)}"
+          end
+          """,
+          input,
+          atoms: @shape_atoms
+        )
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid shape"}
@@ -813,13 +830,18 @@ defmodule ElixirKatasWeb.ElixirKata18NamedFunctionsLive do
 
   defp evaluate_fn("valid_1", input) do
     try do
-      {result, _} = Code.eval_string("""
-      (fn
-        {:circle, r} when r > 0 -> true
-        {:rectangle, w, h} when w > 0 and h > 0 -> true
-        _ -> false
-      end).(#{input})
-      """)
+      {:ok, result} =
+        SafeLiteral.call(
+          """
+          fn
+            {:circle, r} when r > 0 -> true
+            {:rectangle, w, h} when w > 0 and h > 0 -> true
+            _ -> false
+          end
+          """,
+          input,
+          atoms: @shape_atoms
+        )
       {:ok, inspect(result)}
     rescue
       _ -> {:error, "Invalid input"}

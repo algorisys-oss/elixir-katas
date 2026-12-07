@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @sections [
     %{
       id: "ranges",
@@ -137,6 +139,7 @@ defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -157,6 +160,7 @@ defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Ranges &amp; Slicing</h2>
       <p class="text-sm opacity-70 mb-6">
         <strong>Ranges</strong> are lightweight structs that represent integer sequences. Combined with
@@ -478,6 +482,9 @@ defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_section", %{"id" => id}, socket) do
     section = Enum.find(sections(), &(&1.id == id))
     {:noreply, socket |> assign(active_section: section) |> assign(active_example_idx: 0)}
@@ -533,13 +540,13 @@ defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
   end
 
   def handle_event("run_custom", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
-    {:noreply, socket |> assign(custom_code: code) |> assign(custom_result: result)}
+    socket = evaluate_into(socket, :custom_result, String.trim(code))
+    {:noreply, socket |> assign(custom_code: code)}
   end
 
   def handle_event("quick_example", %{"code" => code}, socket) do
-    result = evaluate_code(code)
-    {:noreply, socket |> assign(custom_code: code) |> assign(custom_result: result)}
+    socket = evaluate_into(socket, :custom_result, code)
+    {:noreply, socket |> assign(custom_code: code)}
   end
 
   # Helpers
@@ -587,12 +594,9 @@ defmodule ElixirKatasWeb.ElixirKata40RangesSlicingLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _} = Code.eval_string(code)
-      %{ok: true, input: code, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, input: code, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

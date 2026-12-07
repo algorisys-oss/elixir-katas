@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @protocol_examples [
     %{
       id: "define",
@@ -51,6 +53,7 @@ defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -66,6 +69,7 @@ defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Protocols</h2>
       <p class="text-sm opacity-70 mb-6">
         <strong>Protocols</strong> enable polymorphism in Elixir. They define a contract that
@@ -267,6 +271,9 @@ defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_example", %{"id" => id}, socket) do
     example = Enum.find(protocol_examples(), &(&1.id == id))
     {:noreply, assign(socket, active_example: example)}
@@ -302,21 +309,21 @@ defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
   end
 
   def handle_event("run_custom", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :custom_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(custom_code: code)
-     |> assign(custom_result: result)}
+}
   end
 
   def handle_event("quick_custom", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :custom_result, code)
 
     {:noreply,
      socket
      |> assign(custom_code: code)
-     |> assign(custom_result: result)}
+}
   end
 
   # Helpers
@@ -347,12 +354,9 @@ defmodule ElixirKatasWeb.ElixirKata49ProtocolsLive do
     end
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _} = Code.eval_string(code)
-      %{ok: true, input: code, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, input: code, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

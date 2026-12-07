@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @cond_examples [
     %{
       id: "temperature",
@@ -87,6 +89,7 @@ defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -107,6 +110,7 @@ defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Cond Expressions</h2>
       <p class="text-sm opacity-70 mb-6">
         <code class="font-mono bg-base-300 px-1 rounded">cond</code> evaluates a series of boolean
@@ -438,6 +442,9 @@ defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_example", %{"id" => id}, socket) do
     example = Enum.find(cond_examples(), &(&1.id == id))
 
@@ -493,21 +500,21 @@ defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -534,33 +541,32 @@ defmodule ElixirKatasWeb.ElixirKata26CondExpressionsLive do
 
     eval_code = "#{example.variable} = #{code}\ncond do\n#{conditions_code}\nend"
 
-    try do
-      {result, _bindings} = Code.eval_string(eval_code)
-      {condition_id, value} = result
+    condition_count = length(example.conditions)
 
-      {:noreply,
-       socket
-       |> assign(test_value: display)
-       |> assign(matched_condition: condition_id)
-       |> assign(custom_input: display)
-       |> assign(test_result: %{ok: true, value: inspect(value)})}
-    rescue
-      e ->
-        {:noreply,
-         socket
-         |> assign(test_value: display)
-         |> assign(matched_condition: nil)
-         |> assign(custom_input: display)
-         |> assign(test_result: %{ok: false, value: Exception.message(e)})}
-    end
+    socket =
+      socket
+      |> assign(test_value: display)
+      |> assign(custom_input: display)
+      |> BrowserEval.eval(
+        eval_code,
+        fn socket, reply ->
+          case BrowserEval.clause_result(reply, condition_count) do
+            {:ok, condition_id, value} ->
+              assign(socket, matched_condition: condition_id, test_result: %{ok: true, value: value})
+
+            {:error, message} ->
+              assign(socket, matched_condition: nil, test_result: %{ok: false, value: message})
+          end
+        end,
+        inspect: []
+      )
+
+    {:noreply, socket}
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

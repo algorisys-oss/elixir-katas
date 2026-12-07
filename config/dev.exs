@@ -93,3 +93,9 @@ config :phoenix_live_reload,
   # crashes the watcher when SQLite's temporary -shm/-wal files disappear.
   dirs: ["lib", "priv/static", "priv/gettext"]
 
+# On your own machine, let any logged-in user edit kata source, and run
+# learner code on the server when the browser runtime cannot start (for
+# example inside the SkillzEngine iframe, whose parent page is not
+# cross-origin isolated). Never enable these on a server others can reach.
+config :elixir_katas, :source_editors, :all_users
+config :elixir_katas, :server_eval_fallback, true

@@ -25,6 +25,17 @@ config :elixir_katas,
   generators: [timestamp_type: :utc_datetime]
 
 # Configures the endpoint
+# Both settings below let visitors run code on the server. They are off
+# here and turned on only in config/dev.exs.
+#
+# Who may edit kata source, which is compiled on the server.
+# See ElixirKatas.Katas.can_edit_source?/1.
+config :elixir_katas, :source_editors, []
+
+# Whether learner code may run on the server when the browser runtime
+# cannot start. See ElixirKatasWeb.BrowserEval.
+config :elixir_katas, :server_eval_fallback, false
+
 config :elixir_katas, ElixirKatasWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,

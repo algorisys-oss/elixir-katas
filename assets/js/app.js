@@ -52,6 +52,7 @@ import { VirtualScroll } from "./hooks/virtual_scroll"
 import CodeEditor from "./hooks/code_editor"
 import { SkillzEngineBridge } from "./hooks/skillzengine_bridge"
 import { LiveviewLabHooks } from "./hooks/liveview_lab"
+import { PopcornEval } from "./hooks/popcorn_eval"
 
 const urlParams = new URLSearchParams(window.location.search);
 const se_api = urlParams.get("se_api") || sessionStorage.getItem("se_api");
@@ -70,7 +71,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     se_token: se_token,
     se_path: se_path
   },
-  hooks: { ...colocatedHooks, ScrollPosition, InfiniteScroll, CursorTracker, InputMask, ChartJS, AudioPlayer, VirtualScroll, CodeEditor, SkillzEngineBridge, ...LiveviewLabHooks },
+  hooks: { ...colocatedHooks, ScrollPosition, InfiniteScroll, CursorTracker, InputMask, ChartJS, AudioPlayer, VirtualScroll, CodeEditor, SkillzEngineBridge, PopcornEval, ...LiveviewLabHooks },
 })
 
 // Show progress bar on live navigation and form submits

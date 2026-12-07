@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @builtin_exceptions [
     %{
       id: "argument",
@@ -134,6 +136,7 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -152,6 +155,7 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Custom Exceptions</h2>
       <p class="text-sm opacity-70 mb-6">
         Elixir uses <code class="font-mono bg-base-300 px-1 rounded">defexception</code> to define
@@ -409,14 +413,17 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_builtin", %{"id" => id}, socket) do
     ex = Enum.find(builtin_exceptions(), &(&1.id == id))
     {:noreply, assign(socket, active_builtin: ex, builtin_result: nil)}
   end
 
   def handle_event("run_builtin", _params, socket) do
-    result = evaluate_code(socket.assigns.active_builtin.code)
-    {:noreply, assign(socket, builtin_result: result)}
+    socket = evaluate_into(socket, :builtin_result, socket.assigns.active_builtin.code)
+    {:noreply, socket}
   end
 
   def handle_event("select_custom", %{"id" => id}, socket) do
@@ -425,8 +432,8 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   end
 
   def handle_event("run_custom", _params, socket) do
-    result = evaluate_code(socket.assigns.active_custom.code)
-    {:noreply, assign(socket, custom_result: result)}
+    socket = evaluate_into(socket, :custom_result, socket.assigns.active_custom.code)
+    {:noreply, socket}
   end
 
   def handle_event("select_rescue", %{"id" => id}, socket) do
@@ -435,8 +442,8 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   end
 
   def handle_event("run_rescue", _params, socket) do
-    result = evaluate_code(socket.assigns.active_rescue.code)
-    {:noreply, assign(socket, rescue_result: result)}
+    socket = evaluate_into(socket, :rescue_result, socket.assigns.active_rescue.code)
+    {:noreply, socket}
   end
 
   def handle_event("toggle_comparison", _params, socket) do
@@ -444,13 +451,13 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
-    {:noreply, assign(socket, sandbox_code: code, sandbox_result: result)}
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
+    {:noreply, assign(socket, sandbox_code: code)}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
-    {:noreply, assign(socket, sandbox_code: code, sandbox_result: result)}
+    socket = evaluate_into(socket, :sandbox_result, code)
+    {:noreply, assign(socket, sandbox_code: code)}
   end
 
   # Helpers
@@ -506,12 +513,9 @@ defmodule ElixirKatasWeb.ElixirKata81CustomExceptionsLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

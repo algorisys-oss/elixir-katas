@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @structures [
     %{
       id: "user_profile",
@@ -92,6 +94,7 @@ defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -109,6 +112,7 @@ defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Destructuring in Practice</h2>
       <p class="text-sm opacity-70 mb-6">
         Real-world Elixir code often involves deeply nested data structures. Destructuring lets you reach
@@ -421,6 +425,9 @@ defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_structure", %{"id" => id}, socket) do
     structure = Enum.find(structures(), &(&1.id == id))
 
@@ -465,30 +472,22 @@ defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
     if challenge == nil or pattern == "" do
       {:noreply, socket}
     else
-      {correct, message} = validate_pattern(pattern, challenge, structure)
+      # Runs in the browser; the bindings come back as inspected strings.
+      code = "#{pattern} = #{structure.data_display}"
 
-      challenge_key = "#{structure.id}_#{challenge.id}"
+      socket =
+        BrowserEval.eval(
+          socket,
+          code,
+          fn socket, reply ->
+            {correct, message} = validate_pattern(reply, pattern, challenge)
+            record_answer(socket, structure, challenge, pattern, correct, message)
+          end,
+          bindings: true,
+          inspect: []
+        )
 
-      new_completed =
-        if correct do
-          MapSet.put(socket.assigns.completed_challenges, challenge_key)
-        else
-          socket.assigns.completed_challenges
-        end
-
-      new_score =
-        if correct and not MapSet.member?(socket.assigns.completed_challenges, challenge_key) do
-          socket.assigns.total_score + 10
-        else
-          socket.assigns.total_score
-        end
-
-      {:noreply,
-       socket
-       |> assign(user_pattern: pattern)
-       |> assign(challenge_result: %{correct: correct, message: message, pattern: nil})
-       |> assign(completed_challenges: new_completed)
-       |> assign(total_score: new_score)}
+      {:noreply, socket}
     end
   end
 
@@ -510,48 +509,66 @@ defmodule ElixirKatasWeb.ElixirKata15DestructuringLive do
 
   # Helpers
 
+  defp record_answer(socket, structure, challenge, pattern, correct, message) do
+    challenge_key = "#{structure.id}_#{challenge.id}"
+
+    new_completed =
+      if correct do
+        MapSet.put(socket.assigns.completed_challenges, challenge_key)
+      else
+        socket.assigns.completed_challenges
+      end
+
+    new_score =
+      if correct and not MapSet.member?(socket.assigns.completed_challenges, challenge_key) do
+        socket.assigns.total_score + 10
+      else
+        socket.assigns.total_score
+      end
+
+    socket
+    |> assign(user_pattern: pattern)
+    |> assign(challenge_result: %{correct: correct, message: message, pattern: nil})
+    |> assign(completed_challenges: new_completed)
+    |> assign(total_score: new_score)
+  end
+
   defp structures, do: @structures
 
-  defp validate_pattern(pattern, challenge, structure) do
+  defp validate_pattern(%{ok: true} = reply, pattern, challenge) do
     normalized = pattern |> String.replace(~r/\s+/, "") |> String.downcase()
     hint_normalized = challenge.hint |> String.replace(~r/\s+/, "") |> String.downcase()
 
-    # Try to actually evaluate the pattern against the data
-    code = "#{pattern} = #{structure.data_display}"
+    if reply.bindings != [] do
+      # Check if the pattern extracts meaningful values related to the challenge
+      bound_values = Enum.map(reply.bindings, fn [_name, value] -> value end)
+      expected = challenge.extracted_value
 
-    try do
-      {_result, bindings} = Code.eval_string(code)
+      # Simple heuristic: check if expected values appear in bindings
+      values_match =
+        Enum.any?(bound_values, fn bv ->
+          String.contains?(expected, String.replace(bv, "\"", ""))
+        end)
 
-      if length(bindings) > 0 do
-        # Check if the pattern extracts meaningful values related to the challenge
-        bound_values = Enum.map(bindings, fn {_k, v} -> inspect(v) end)
-        expected = challenge.extracted_value
+      bound = Enum.map_join(reply.bindings, ", ", fn [name, value] -> "#{name} = #{value}" end)
 
-        # Simple heuristic: check if expected values appear in bindings
-        values_match =
-          Enum.any?(bound_values, fn bv ->
-            String.contains?(expected, String.replace(bv, "\"", ""))
-          end)
-
-        if values_match or normalized == hint_normalized do
-          {true, "Correct! Extracted: #{inspect(bindings |> Enum.map(fn {k, v} -> "#{k} = #{inspect(v)}" end) |> Enum.join(", "))}."}
-        else
-          {false, "Your pattern matched but did not extract the right values. Expected to get: #{expected}. Got bindings: #{inspect(bindings)}"}
-        end
+      if values_match or normalized == hint_normalized do
+        {true, "Correct! Extracted: #{bound}."}
       else
-        {false, "Pattern matched but no variables were bound. Use variable names to capture values."}
+        {false, "Your pattern matched but did not extract the right values. Expected to get: #{expected}. Got bindings: #{bound}"}
       end
-    rescue
-      e in MatchError ->
-        {false, "MatchError - the pattern does not match the data structure. Check your nesting. #{Exception.message(e)}"}
-
-      e in CompileError ->
-        {false, "Syntax error in pattern: #{Exception.message(e)}"}
-
-      e ->
-        {false, "Error: #{Exception.message(e)}"}
+    else
+      {false, "Pattern matched but no variables were bound. Use variable names to capture values."}
     end
   end
+
+  defp validate_pattern(%{error: "MatchError"} = reply, _pattern, _challenge),
+    do: {false, "MatchError - the pattern does not match the data structure. Check your nesting. #{reply.value}"}
+
+  defp validate_pattern(%{error: error} = reply, _pattern, _challenge) when error in ~w(CompileError SyntaxError TokenMissingError MismatchedDelimiterError),
+    do: {false, "Syntax error in pattern: #{reply.value}"}
+
+  defp validate_pattern(reply, _pattern, _challenge), do: {false, "Error: #{reply.value}"}
 
   defp is_highlighted?(_node, nil), do: false
 

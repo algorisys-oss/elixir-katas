@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @truthy_falsy_values [
     %{display: "true", code: "true", truthy: true, category: "boolean"},
     %{display: "false", code: "false", truthy: false, category: "boolean"},
@@ -74,6 +76,7 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -92,6 +95,7 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">If / Unless</h2>
       <p class="text-sm opacity-70 mb-6">
         <code class="font-mono bg-base-300 px-1 rounded">if</code> and
@@ -455,14 +459,19 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
 
   # Event Handlers
 
-  def handle_event("test_truthy", %{"code" => code, "display" => display}, socket) do
-    truthy = evaluate_truthy(code)
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
 
-    {:noreply,
-     socket
-     |> assign(tested_value: display)
-     |> assign(truthy_result: %{display: display, truthy: truthy})
-     |> assign(custom_truthy_result: nil)}
+  def handle_event("test_truthy", %{"code" => code, "display" => display}, socket) do
+    socket =
+      socket
+      |> assign(tested_value: display)
+      |> assign(custom_truthy_result: nil)
+      |> BrowserEval.eval(code, fn socket, reply ->
+        assign(socket, truthy_result: %{display: display, truthy: truthy?(reply)})
+      end)
+
+    {:noreply, socket}
   end
 
   def handle_event("test_custom_truthy", %{"value" => value}, socket) do
@@ -471,21 +480,19 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
     if value == "" do
       {:noreply, socket}
     else
-      try do
-        {result, _} = Code.eval_string(value)
-        truthy = result != nil and result != false
+      socket =
+        socket
+        |> assign(custom_input: value)
+        |> BrowserEval.eval(value, fn socket, reply ->
+          result =
+            if reply.ok,
+              do: %{ok: true, display: value, truthy: truthy?(reply)},
+              else: %{ok: false, display: value, error: reply.value}
 
-        {:noreply,
-         socket
-         |> assign(custom_input: value)
-         |> assign(custom_truthy_result: %{ok: true, display: value, truthy: truthy})}
-      rescue
-        e ->
-          {:noreply,
-           socket
-           |> assign(custom_input: value)
-           |> assign(custom_truthy_result: %{ok: false, display: value, error: Exception.message(e)})}
-      end
+          assign(socket, custom_truthy_result: result)
+        end)
+
+      {:noreply, socket}
     end
   end
 
@@ -503,21 +510,21 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -536,21 +543,14 @@ defmodule ElixirKatasWeb.ElixirKata27IfUnlessLive do
     ]
   end
 
-  defp evaluate_truthy(code) do
-    try do
-      {result, _} = Code.eval_string(code)
-      result != nil and result != false
-    rescue
-      _ -> false
-    end
-  end
+  # Only nil and false are falsy; they are the only values that inspect to
+  # "nil" and "false". An error counts as falsy, as before.
+  defp truthy?(%{ok: true, value: value}), do: value not in ["nil", "false"]
+  defp truthy?(_reply), do: false
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

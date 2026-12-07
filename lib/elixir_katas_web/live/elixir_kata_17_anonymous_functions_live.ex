@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @examples [
     %{
       id: "basic",
@@ -109,6 +111,7 @@ defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -127,6 +130,7 @@ defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Anonymous Functions</h2>
       <p class="text-sm opacity-70 mb-6">
         Anonymous functions in Elixir are first-class values created with
@@ -570,6 +574,9 @@ defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_example", %{"id" => id}, socket) do
     example = Enum.find(examples(), &(&1.id == id))
     {:noreply, assign(socket, selected_example: example)}
@@ -631,21 +638,21 @@ defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
   end
 
   def handle_event("sandbox_eval", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_input: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("sandbox_quick", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_input: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -653,19 +660,9 @@ defmodule ElixirKatasWeb.ElixirKata17AnonymousFunctionsLive do
   defp examples, do: @examples
   defp closure_steps, do: @closure_steps
 
-  defp evaluate_code(code) do
-    code = String.trim(code)
-
-    if code == "" do
-      nil
-    else
-      try do
-        {result, _bindings} = Code.eval_string(code)
-        %{ok: true, code: code, value: inspect(result)}
-      rescue
-        e ->
-          %{ok: false, code: code, value: Exception.message(e)}
-      end
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :code, output_key: :value, error_prefix: "", skip_blank: true, inspect: [])
   end
 end

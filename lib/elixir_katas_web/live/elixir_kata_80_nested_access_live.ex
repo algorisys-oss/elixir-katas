@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @sample_data %{
     users: [
       %{name: "Alice", address: %{city: "Portland", zip: "97201"}, roles: [:admin, :user]},
@@ -149,6 +151,7 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -168,6 +171,7 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Nested Data Access</h2>
       <p class="text-sm opacity-70 mb-6">
         Elixir provides powerful tools for working with <strong>deeply nested data structures</strong>.
@@ -462,6 +466,9 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_fn", %{"id" => id}, socket) do
     func = Enum.find(access_functions(), &(&1.id == id))
 
@@ -479,8 +486,8 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
 
   def handle_event("run_fn_example", _params, socket) do
     example = Enum.at(socket.assigns.active_fn.examples, socket.assigns.active_example_idx)
-    result = evaluate_code(example.code)
-    {:noreply, assign(socket, fn_result: result)}
+    socket = evaluate_into(socket, :fn_result, example.code)
+    {:noreply, socket}
   end
 
   def handle_event("select_access_fn", %{"id" => id}, socket) do
@@ -489,8 +496,8 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   end
 
   def handle_event("run_access_example", _params, socket) do
-    result = evaluate_code(socket.assigns.active_access_fn.code)
-    {:noreply, assign(socket, access_result: result)}
+    socket = evaluate_into(socket, :access_result, socket.assigns.active_access_fn.code)
+    {:noreply, socket}
   end
 
   def handle_event("select_path", %{"id" => id}, socket) do
@@ -499,8 +506,8 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   end
 
   def handle_event("run_path", _params, socket) do
-    result = evaluate_code(socket.assigns.active_path.code)
-    {:noreply, assign(socket, path_result: result)}
+    socket = evaluate_into(socket, :path_result, socket.assigns.active_path.code)
+    {:noreply, socket}
   end
 
   def handle_event("toggle_comparison", _params, socket) do
@@ -508,13 +515,13 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
-    {:noreply, assign(socket, sandbox_code: code, sandbox_result: result)}
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
+    {:noreply, assign(socket, sandbox_code: code)}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
-    {:noreply, assign(socket, sandbox_code: code, sandbox_result: result)}
+    socket = evaluate_into(socket, :sandbox_result, code)
+    {:noreply, assign(socket, sandbox_code: code)}
   end
 
   # Helpers
@@ -569,12 +576,9 @@ defmodule ElixirKatasWeb.ElixirKata80NestedAccessLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

@@ -13,12 +13,25 @@ defmodule ElixirKatasWeb.Router do
       "content-security-policy" => "frame-ancestors 'self' http://localhost:3000"
     }
     plug :delete_x_frame_options
+    plug :put_cross_origin_isolation
     plug :fetch_current_scope_for_user
   end
 
   defp delete_x_frame_options(conn, _opts) do
     Plug.Conn.delete_resp_header(conn, "x-frame-options")
   end
+
+  # Core Elixir katas evaluate code in the browser with Popcorn (BEAM in
+  # WebAssembly), which needs SharedArrayBuffer and so a cross-origin
+  # isolated page. Scoped to this track: require-corp blocks cross-origin
+  # resources that do not opt in (CORS or Cross-Origin-Resource-Policy).
+  defp put_cross_origin_isolation(%Plug.Conn{path_info: ["elixir-katas" | _]} = conn, _opts) do
+    conn
+    |> Plug.Conn.put_resp_header("cross-origin-opener-policy", "same-origin")
+    |> Plug.Conn.put_resp_header("cross-origin-embedder-policy", "require-corp")
+  end
+
+  defp put_cross_origin_isolation(conn, _opts), do: conn
 
   pipeline :api do
     plug :accepts, ["json"]

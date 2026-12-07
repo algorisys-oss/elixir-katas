@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata23TailCallLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
   @comparisons [
     %{
       id: "sum",
@@ -633,7 +635,7 @@ defmodule ElixirKatasWeb.ElixirKata23TailCallLive do
 
   defp build_naive_stack("reverse", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
       if is_list(list), do: naive_reverse_frames(list, 0), else: {[], "Invalid"}
     rescue
       _ -> {[], "Invalid"}
@@ -642,7 +644,7 @@ defmodule ElixirKatasWeb.ElixirKata23TailCallLive do
 
   defp build_naive_stack("map", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
       if is_list(list), do: naive_map_frames(list, 0), else: {[], "Invalid"}
     rescue
       _ -> {[], "Invalid"}
@@ -668,7 +670,7 @@ defmodule ElixirKatasWeb.ElixirKata23TailCallLive do
 
   defp build_tail_stack("reverse", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
       if is_list(list), do: tail_reverse_frames(list, []), else: {[], "Invalid"}
     rescue
       _ -> {[], "Invalid"}
@@ -677,7 +679,7 @@ defmodule ElixirKatasWeb.ElixirKata23TailCallLive do
 
   defp build_tail_stack("map", input) do
     try do
-      {list, _} = Code.eval_string(input)
+      {:ok, list} = SafeLiteral.parse(input)
       if is_list(list), do: tail_map_frames(list, []), else: {[], "Invalid"}
     rescue
       _ -> {[], "Invalid"}

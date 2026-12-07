@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @functions [
     %{
       id: "map",
@@ -77,6 +79,7 @@ defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -92,6 +95,7 @@ defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Enum Basics</h2>
       <p class="text-sm opacity-70 mb-6">
         The <code class="font-mono bg-base-300 px-1 rounded">Enum</code> module is the workhorse of Elixir
@@ -446,6 +450,9 @@ defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_fn", %{"id" => id}, socket) do
     func = Enum.find(functions(), &(&1.id == id))
 
@@ -479,21 +486,21 @@ defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
   end
 
   def handle_event("sandbox_eval", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_example", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -510,19 +517,9 @@ defmodule ElixirKatasWeb.ElixirKata32EnumBasicsLive do
     """
   end
 
-  defp evaluate_code(code) do
-    code = String.trim(code)
-
-    if code == "" do
-      nil
-    else
-      try do
-        {result, _bindings} = Code.eval_string(code)
-        %{ok: true, code: code, output: inspect(result, pretty: true, limit: 50)}
-      rescue
-        e ->
-          %{ok: false, code: code, output: "Error: #{Exception.message(e)}"}
-      end
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :code, skip_blank: true)
   end
 end

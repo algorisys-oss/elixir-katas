@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @node_basics [
     %{
       id: "self",
@@ -118,6 +120,7 @@ defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -137,6 +140,7 @@ defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Nodes &amp; Distribution</h2>
       <p class="text-sm opacity-70 mb-6">
         The BEAM VM supports transparent distribution: processes on different machines can communicate
@@ -436,6 +440,9 @@ defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_basic", %{"id" => id}, socket) do
     basic = Enum.find(node_basics(), &(&1.id == id))
     {:noreply, assign(socket, active_basic: basic)}
@@ -473,21 +480,21 @@ defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -542,12 +549,9 @@ defmodule ElixirKatasWeb.ElixirKata83NodesDistributionLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

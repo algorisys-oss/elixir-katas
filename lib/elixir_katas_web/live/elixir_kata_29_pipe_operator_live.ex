@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @nested_vs_piped [
     %{
       id: "basic",
@@ -85,6 +87,7 @@ defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -104,6 +107,7 @@ defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Pipe Operator</h2>
       <p class="text-sm opacity-70 mb-6">
         The <code class="font-mono bg-base-300 px-1 rounded">|&gt;</code> operator takes the result
@@ -469,6 +473,9 @@ defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_comparison", %{"id" => id}, socket) do
     item = Enum.find(nested_vs_piped(), &(&1.id == id))
     {:noreply, assign(socket, active_comparison: item, show_animation: false, animation_step: 0)}
@@ -537,21 +544,21 @@ defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("toggle_rules", _params, socket) do
@@ -673,22 +680,9 @@ defmodule ElixirKatasWeb.ElixirKata29PipeOperatorLive do
     """)
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _} = Code.eval_string(code)
-
-      %{
-        ok: true,
-        input: code,
-        output: inspect(result, pretty: true, limit: 50)
-      }
-    rescue
-      e ->
-        %{
-          ok: false,
-          input: code,
-          output: "Error: #{Exception.message(e)}"
-        }
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end
