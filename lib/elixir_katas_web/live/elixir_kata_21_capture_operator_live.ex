@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @capture_forms [
     %{
       id: "mod_fun_arity",
@@ -74,6 +76,7 @@ defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -91,6 +94,7 @@ defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">The Capture Operator (&amp;)</h2>
       <p class="text-sm opacity-70 mb-6">
         The capture operator <code class="font-mono bg-base-300 px-1 rounded">&amp;</code> converts named functions into anonymous functions
@@ -510,6 +514,9 @@ defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_form", %{"id" => id}, socket) do
     form = Enum.find(capture_forms(), &(&1.id == id))
 
@@ -551,21 +558,21 @@ defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
   end
 
   def handle_event("run_transformer", %{"code" => code}, socket) do
-    result = evaluate_capture(String.trim(code))
+    socket = evaluate_into(socket, :transformer_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(transformer_input: code)
-     |> assign(transformer_result: result)}
+}
   end
 
   def handle_event("quick_transform", %{"code" => code}, socket) do
-    result = evaluate_capture(code)
+    socket = evaluate_into(socket, :transformer_result, code)
 
     {:noreply,
      socket
      |> assign(transformer_input: code)
-     |> assign(transformer_result: result)}
+}
   end
 
   # Helpers
@@ -584,22 +591,9 @@ defmodule ElixirKatasWeb.ElixirKata21CaptureOperatorLive do
     ]
   end
 
-  defp evaluate_capture(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-
-      %{
-        ok: true,
-        input: code,
-        output: inspect(result, pretty: true, limit: 50)
-      }
-    rescue
-      e ->
-        %{
-          ok: false,
-          input: code,
-          output: "Error: #{Exception.message(e)}"
-        }
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

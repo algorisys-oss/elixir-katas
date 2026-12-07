@@ -37,6 +37,10 @@ defmodule ElixirKatasWeb.KataHostLive do
       end
     
     user_id = if user, do: user.id, else: 0
+
+    # Editing compiles source on the server, so it is limited to trusted
+    # users; see ElixirKatas.Katas.can_edit_source?/1.
+    can_edit = ElixirKatas.Katas.can_edit_source?(user)
     
     # 1. Resolve Files Dynamically
     # Find source file e.g. lib/elixir_katas_web/live/kata_02_counter_live.ex
@@ -65,7 +69,7 @@ defmodule ElixirKatasWeb.KataHostLive do
       # 2. Load Source (DB or File)
       kata_name = "Kata#{kata_id}"
       {source_code, is_user_author} =
-        if user_id != 0 do
+        if can_edit do
            case ElixirKatas.Katas.get_user_kata(user_id, kata_name) do
               nil -> {file_source, false}
               user_kata -> {user_kata.source_code, true}
@@ -107,8 +111,9 @@ defmodule ElixirKatasWeb.KataHostLive do
         |> assign(:active_tab, initial_tab)
         |> assign(:notes_content, notes_content)
         |> assign(:kata_mode, kata_mode)
-       |> assign(:read_only, user_id == 0)
+       |> assign(:read_only, not can_edit)
        |> assign(:is_user_author, is_user_author)
+       |> assign(:can_edit_source, can_edit)
        |> assign(:compiling, false)
        |> assign(:compile_error, nil)
        |> assign(:saved_at, nil)
@@ -174,9 +179,11 @@ defmodule ElixirKatasWeb.KataHostLive do
   # must be enforced here, not only in the UI.
   def handle_event("save_source", _params, %{assigns: %{read_only: true}} = socket) do
     message =
-      if socket.assigns.user_id == 0,
-        do: "You must be logged in to edit.",
-        else: "This kata's source is read-only."
+      cond do
+        socket.assigns.user_id == 0 -> "You must be logged in to edit."
+        not socket.assigns.can_edit_source -> "Editing kata source is not enabled for your account."
+        true -> "This kata's source is read-only."
+      end
 
     {:noreply, put_flash(socket, :error, message)}
   end

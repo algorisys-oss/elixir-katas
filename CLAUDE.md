@@ -25,6 +25,15 @@ Katas are discovered dynamically via `Path.wildcard/1` — no registration neede
 
 LiveView katas 141–153 ("Section 11: LiveView Lab") are ported from the phoenix-liveview-tutorial repo. Their notes are generated: don't edit them here. Follow `docs/liveview_lab_sync.md` and run `mix liveview_lab.sync`.
 
+## Running Learner Code
+
+Never call `Code.eval_string/1` on anything a learner (or a `phx-value-*` param) supplies.
+
+- Code to run: `ElixirKatasWeb.BrowserEval` runs it in the browser on Popcorn (BEAM in WebAssembly). See its moduledoc for the three lines a kata needs.
+- Data only (a list, map, range, arguments): `ElixirKatas.SafeLiteral.parse/2` or `call/3` on the server.
+- `:server_eval_fallback` and `:source_editors` both allow code to run on the server. Only `config/dev.exs` turns them on; keep it that way.
+- The browser runtime is built from `wasm/` (needs OTP 29, pinned in `wasm/.tool-versions`): `cd wasm && mix build`. Output goes to the gitignored `priv/static/assets/popcorn/`.
+
 ## Key Files
 
 - `lib/elixir_katas_web/router.ex` — routes and live_sessions per track

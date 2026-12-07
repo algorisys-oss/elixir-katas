@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata48StructValidationLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
   @validation_patterns [
     %{
       id: "basic_new",
@@ -272,7 +274,11 @@ defmodule ElixirKatasWeb.ElixirKata48StructValidationLive do
 
   defp run_validation(input) do
     try do
-      {attrs, _} = Code.eval_string(input)
+      attrs =
+        case SafeLiteral.parse(input) do
+          {:ok, attrs} -> attrs
+          {:error, message} -> raise ArgumentError, message
+        end
 
       if is_map(attrs) do
         result = validate_user_attrs(attrs)

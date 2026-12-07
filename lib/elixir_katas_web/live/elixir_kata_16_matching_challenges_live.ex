@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @challenges [
     %{
       id: 1,
@@ -132,6 +134,7 @@ defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -150,6 +153,7 @@ defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Pattern Matching Challenges</h2>
       <p class="text-sm opacity-70 mb-6">
         Test your pattern matching skills! Write patterns to extract the requested variables from each value.
@@ -423,6 +427,9 @@ defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("go_to_challenge", %{"id" => id_str}, socket) do
     id = String.to_integer(id_str)
 
@@ -464,23 +471,20 @@ defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
       if pattern == "" do
         {:noreply, socket}
       else
-        {correct, message, details} = evaluate_answer(pattern, challenge)
+        # Runs in the browser; the bindings come back as inspected strings.
+        socket =
+          BrowserEval.eval(
+            socket,
+            answer_code(pattern, challenge),
+            fn socket, reply ->
+              {correct, message, details} = evaluate_answer(reply, challenge)
+              record_answer(socket, challenge_id, existing_result, pattern, correct, message, details)
+            end,
+            bindings: true,
+            inspect: []
+          )
 
-        new_attempts = Map.update(socket.assigns.attempts, challenge_id, 1, &(&1 + 1))
-
-        new_score =
-          if correct and !(existing_result && existing_result.correct) do
-            socket.assigns.score + 10
-          else
-            socket.assigns.score
-          end
-
-        {:noreply,
-         socket
-         |> assign(user_answers: Map.put(socket.assigns.user_answers, challenge_id, pattern))
-         |> assign(results: Map.put(socket.assigns.results, challenge_id, %{correct: correct, message: message, details: details}))
-         |> assign(attempts: new_attempts)
-         |> assign(score: new_score)}
+        {:noreply, socket}
       end
     end
   end
@@ -506,86 +510,98 @@ defmodule ElixirKatasWeb.ElixirKata16MatchingChallengesLive do
 
   # Helpers
 
-  defp evaluate_answer(pattern, challenge) do
-    # Build the code to evaluate
-    setup = Map.get(challenge, :setup, "")
-    code = if setup != "", do: "#{setup}\n#{pattern} = #{challenge.data_code}", else: "#{pattern} = #{challenge.data_code}"
+  defp record_answer(socket, challenge_id, existing_result, pattern, correct, message, details) do
+    new_attempts = Map.update(socket.assigns.attempts, challenge_id, 1, &(&1 + 1))
 
-    try do
-      {_result, bindings} = Code.eval_string(code)
-      bindings_map = Map.new(bindings)
-
-      # Check primary expected variable
-      primary_var = String.to_atom(challenge.expected_var)
-      primary_ok = check_binding(bindings_map, primary_var, challenge.expected_value)
-
-      # Check secondary if exists
-      secondary_ok =
-        if Map.has_key?(challenge, :secondary_var) do
-          sec_var = String.to_atom(challenge.secondary_var)
-          check_binding(bindings_map, sec_var, challenge.secondary_value)
-        else
-          true
-        end
-
-      # Check tertiary if exists
-      tertiary_ok =
-        if Map.has_key?(challenge, :tertiary_var) do
-          ter_var = String.to_atom(challenge.tertiary_var)
-          check_binding(bindings_map, ter_var, challenge.tertiary_value)
-        else
-          true
-        end
-
-      if primary_ok and secondary_ok and tertiary_ok do
-        bound_str =
-          bindings
-          |> Enum.map(fn {k, v} -> "#{k} = #{inspect(v)}" end)
-          |> Enum.join(", ")
-
-        {true, "Correct! Well done!", "Bindings: #{bound_str}"}
+    new_score =
+      if correct and !(existing_result && existing_result.correct) do
+        socket.assigns.score + 10
       else
-        missing_vars = []
-
-        missing_vars =
-          if not primary_ok,
-            do: missing_vars ++ ["#{challenge.expected_var} should be #{challenge.expected_value}"],
-            else: missing_vars
-
-        missing_vars =
-          if Map.has_key?(challenge, :secondary_var) and not secondary_ok,
-            do: missing_vars ++ ["#{challenge.secondary_var} should be #{challenge.secondary_value}"],
-            else: missing_vars
-
-        missing_vars =
-          if Map.has_key?(challenge, :tertiary_var) and not tertiary_ok,
-            do: missing_vars ++ ["#{challenge.tertiary_var} should be #{challenge.tertiary_value}"],
-            else: missing_vars
-
-        bound_str =
-          bindings
-          |> Enum.map(fn {k, v} -> "#{k} = #{inspect(v)}" end)
-          |> Enum.join(", ")
-
-        {false, "Pattern matched but wrong bindings.", "Got: #{bound_str}. Missing: #{Enum.join(missing_vars, ", ")}"}
+        socket.assigns.score
       end
-    rescue
-      e in MatchError ->
-        {false, "MatchError - your pattern does not match the data.", Exception.message(e)}
 
-      e in CompileError ->
-        {false, "Syntax error in your pattern.", Exception.message(e)}
+    socket
+    |> assign(user_answers: Map.put(socket.assigns.user_answers, challenge_id, pattern))
+    |> assign(results: Map.put(socket.assigns.results, challenge_id, %{correct: correct, message: message, details: details}))
+    |> assign(attempts: new_attempts)
+    |> assign(score: new_score)
+  end
 
-      e ->
-        {false, "Error evaluating pattern.", Exception.message(e)}
+  defp answer_code(pattern, challenge) do
+    setup = Map.get(challenge, :setup, "")
+    if setup != "", do: "#{setup}\n#{pattern} = #{challenge.data_code}", else: "#{pattern} = #{challenge.data_code}"
+  end
+
+  defp evaluate_answer(%{ok: true, bindings: bindings}, challenge) do
+    bindings_map = Map.new(bindings, fn [name, value] -> {name, value} end)
+
+    # Check primary expected variable
+    primary_var = challenge.expected_var
+    primary_ok = check_binding(bindings_map, primary_var, challenge.expected_value)
+
+    # Check secondary if exists
+    secondary_ok =
+      if Map.has_key?(challenge, :secondary_var) do
+        sec_var = challenge.secondary_var
+        check_binding(bindings_map, sec_var, challenge.secondary_value)
+      else
+        true
+      end
+
+    # Check tertiary if exists
+    tertiary_ok =
+      if Map.has_key?(challenge, :tertiary_var) do
+        ter_var = challenge.tertiary_var
+        check_binding(bindings_map, ter_var, challenge.tertiary_value)
+      else
+        true
+      end
+
+    if primary_ok and secondary_ok and tertiary_ok do
+      bound_str =
+        bindings
+        |> Enum.map(fn [k, v] -> "#{k} = #{v}" end)
+        |> Enum.join(", ")
+
+      {true, "Correct! Well done!", "Bindings: #{bound_str}"}
+    else
+      missing_vars = []
+
+      missing_vars =
+        if not primary_ok,
+          do: missing_vars ++ ["#{challenge.expected_var} should be #{challenge.expected_value}"],
+          else: missing_vars
+
+      missing_vars =
+        if Map.has_key?(challenge, :secondary_var) and not secondary_ok,
+          do: missing_vars ++ ["#{challenge.secondary_var} should be #{challenge.secondary_value}"],
+          else: missing_vars
+
+      missing_vars =
+        if Map.has_key?(challenge, :tertiary_var) and not tertiary_ok,
+          do: missing_vars ++ ["#{challenge.tertiary_var} should be #{challenge.tertiary_value}"],
+          else: missing_vars
+
+      bound_str =
+        bindings
+        |> Enum.map(fn [k, v] -> "#{k} = #{v}" end)
+        |> Enum.join(", ")
+
+      {false, "Pattern matched but wrong bindings.", "Got: #{bound_str}. Missing: #{Enum.join(missing_vars, ", ")}"}
     end
   end
 
-  defp check_binding(bindings_map, var_atom, expected_str) do
-    case Map.get(bindings_map, var_atom) do
-      nil -> false
-      value -> inspect(value) == expected_str or to_string(value) == expected_str
-    end
+  defp evaluate_answer(%{error: "MatchError"} = reply, _challenge),
+    do: {false, "MatchError - your pattern does not match the data.", reply.value}
+
+  defp evaluate_answer(%{error: error} = reply, _challenge) when error in ~w(CompileError SyntaxError TokenMissingError MismatchedDelimiterError),
+    do: {false, "Syntax error in your pattern.", reply.value}
+
+  defp evaluate_answer(reply, _challenge), do: {false, "Error evaluating pattern.", reply.value}
+
+  # Values arrive inspected, the same form as the expected values.
+  defp check_binding(bindings_map, var_name, expected_str) do
+    Map.get(bindings_map, var_name) == expected_str
   end
 
   defp difficulty_badge(:easy), do: "badge-success"

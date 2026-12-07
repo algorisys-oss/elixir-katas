@@ -15,6 +15,19 @@ defmodule ElixirKatasWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  # Popcorn's browser runtime (built from wasm/). Its worker script must be
+  # served with COEP like the page that starts it, or the browser blocks it.
+  # Popcorn ships .br and .gz copies of each file, so compression is on in dev too.
+  plug Plug.Static,
+    at: "/assets/popcorn",
+    from: {:elixir_katas, "priv/static/assets/popcorn"},
+    brotli: true,
+    gzip: true,
+    headers: %{
+      "cross-origin-embedder-policy" => "require-corp",
+      "cross-origin-resource-policy" => "same-origin"
+    }
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),
@@ -30,9 +43,18 @@ defmodule ElixirKatasWeb.Endpoint do
   # :code_reloader configuration of your endpoint.
   if code_reloading? do
     socket "/phoenix/live_reload/socket", Phoenix.LiveReloader.Socket
+    plug :embeddable_live_reload_frame
     plug Phoenix.LiveReloader
     plug Phoenix.CodeReloader
     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :elixir_katas
+
+    # Cross-origin isolated pages (see the router) only embed frames that
+    # also send COEP, including the dev live-reload frame.
+    defp embeddable_live_reload_frame(%Plug.Conn{path_info: ["phoenix", "live_reload", "frame"]} = conn, _opts) do
+      Plug.Conn.put_resp_header(conn, "cross-origin-embedder-policy", "require-corp")
+    end
+
+    defp embeddable_live_reload_frame(conn, _opts), do: conn
   end
 
   plug Phoenix.LiveDashboard.RequestLogger,

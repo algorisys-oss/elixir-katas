@@ -88,11 +88,26 @@ defmodule ElixirKatas.MixProject do
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing", "cmd --cd assets npm install"],
       "assets.build": ["tailwind elixir_katas", "esbuild elixir_katas"],
       "assets.deploy": [
+        &check_browser_runtime/1,
         "tailwind elixir_katas --minify",
         "esbuild elixir_katas --minify",
         "phx.digest"
       ],
       precommit: ["compile --warning-as-errors", "deps.unlock --unused", "format", "test"]
     ]
+  end
+
+  # Katas run learner code in the browser with a runtime built from wasm/.
+  # It needs OTP 29 (the app does not), so it is built separately; a release
+  # without it would leave the code sandboxes unable to run anything.
+  defp check_browser_runtime(_args) do
+    unless File.exists?("priv/static/assets/popcorn/popcorn_eval.js") do
+      Mix.raise("""
+      The browser code runner is missing (priv/static/assets/popcorn/).
+      Build it first, with OTP 29 (see wasm/.tool-versions):
+
+          cd wasm && mix build
+      """)
+    end
   end
 end

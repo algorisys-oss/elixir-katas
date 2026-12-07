@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @initial_tree %{
     id: "app",
     label: "Application",
@@ -90,6 +92,7 @@ defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -107,6 +110,7 @@ defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Supervision Trees</h2>
       <p class="text-sm opacity-70 mb-6">
         Supervision trees are hierarchies of supervisors and workers. They provide
@@ -386,6 +390,9 @@ defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("crash_worker", %{"id" => id}, socket) do
     tree = socket.assigns.tree
 
@@ -428,12 +435,12 @@ defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -530,12 +537,9 @@ defmodule ElixirKatasWeb.ElixirKata69SupervisionTreesLive do
     %{node | children: Enum.map(children, &update_node_status(&1, target_id, new_status))}
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

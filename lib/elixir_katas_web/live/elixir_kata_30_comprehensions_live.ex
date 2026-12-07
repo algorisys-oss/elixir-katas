@@ -1,6 +1,10 @@
 defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
+  alias ElixirKatasWeb.BrowserEval
+
   @examples [
     %{
       id: "basic",
@@ -105,6 +109,7 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -124,6 +129,7 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Comprehensions</h2>
       <p class="text-sm opacity-70 mb-6">
         The <code class="font-mono bg-base-300 px-1 rounded">for</code> special form provides a concise
@@ -450,6 +456,9 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_example", %{"id" => id}, socket) do
     ex = Enum.find(examples(), &(&1.id == id))
     {:noreply, assign(socket, active_example: ex)}
@@ -484,21 +493,21 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -509,8 +518,11 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
 
   defp build_cartesian(gen_a_str, gen_b_str) do
     try do
-      {a_values, _} = Code.eval_string("Enum.to_list(#{gen_a_str})")
-      {b_values, _} = Code.eval_string("Enum.to_list(#{gen_b_str})")
+      # Generators are values (a list or a range), read without evaluating code.
+      {:ok, gen_a} = SafeLiteral.parse(gen_a_str)
+      {:ok, gen_b} = SafeLiteral.parse(gen_b_str)
+      a_values = Enum.to_list(gen_a)
+      b_values = Enum.to_list(gen_b)
 
       if length(a_values) > 10 or length(b_values) > 10 do
         %{ok: false, error: "Keep ranges to 10 or fewer elements for visualization."}
@@ -533,22 +545,9 @@ defmodule ElixirKatasWeb.ElixirKata30ComprehensionsLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _} = Code.eval_string(code)
-
-      %{
-        ok: true,
-        input: code,
-        output: inspect(result, pretty: true, limit: 50)
-      }
-    rescue
-      e ->
-        %{
-          ok: false,
-          input: code,
-          output: "Error: #{Exception.message(e)}"
-        }
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

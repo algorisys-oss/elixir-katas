@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata47StructsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @struct_examples [
     %{
       id: "basic",
@@ -57,6 +59,7 @@ defmodule ElixirKatasWeb.ElixirKata47StructsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -75,6 +78,7 @@ defmodule ElixirKatasWeb.ElixirKata47StructsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Structs</h2>
       <p class="text-sm opacity-70 mb-6">
         <strong>Structs</strong> are extensions built on top of maps that provide compile-time checks
@@ -297,6 +301,9 @@ defmodule ElixirKatasWeb.ElixirKata47StructsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_example", %{"id" => id}, socket) do
     example = Enum.find(struct_examples(), &(&1.id == id))
     {:noreply, assign(socket, active_example: example)}
@@ -335,21 +342,17 @@ defmodule ElixirKatasWeb.ElixirKata47StructsLive do
   end
 
   def handle_event("try_match", %{"pattern" => pattern}, socket) do
-    result = evaluate_match(String.trim(pattern))
-
     {:noreply,
      socket
      |> assign(match_input: pattern)
-     |> assign(match_result: result)}
+     |> evaluate_match(String.trim(pattern))}
   end
 
   def handle_event("quick_match", %{"code" => code}, socket) do
-    result = evaluate_match(code)
-
     {:noreply,
      socket
      |> assign(match_input: code)
-     |> assign(match_result: result)}
+     |> evaluate_match(code)}
   end
 
   def handle_event("toggle_comparison", _params, socket) do
@@ -377,21 +380,25 @@ defmodule ElixirKatasWeb.ElixirKata47StructsLive do
     ]
   end
 
-  defp evaluate_match(code) do
-    try do
-      {result, bindings} = Code.eval_string(code)
-
-      output =
-        if length(bindings) > 0 do
-          bindings_str = Enum.map_join(bindings, ", ", fn {k, v} -> "#{k} = #{inspect(v)}" end)
-          "#{inspect(result, pretty: true)}\nBindings: #{bindings_str}"
-        else
-          inspect(result, pretty: true)
-        end
-
-      %{ok: true, input: code, output: output}
-    rescue
-      e -> %{ok: false, input: code, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs in the browser when it can (see ElixirKatasWeb.BrowserEval) and
+  # assigns the result, with the variables the match bound, to :match_result.
+  defp evaluate_match(socket, code) do
+    BrowserEval.eval(
+      socket,
+      code,
+      fn socket, reply -> assign(socket, match_result: match_result(code, reply)) end,
+      bindings: true,
+      inspect: [pretty: true]
+    )
   end
+
+  defp match_result(code, %{ok: true, bindings: []} = reply),
+    do: %{ok: true, input: code, output: reply.value}
+
+  defp match_result(code, %{ok: true} = reply) do
+    bindings_str = Enum.map_join(reply.bindings, ", ", fn [name, value] -> "#{name} = #{value}" end)
+    %{ok: true, input: code, output: "#{reply.value}\nBindings: #{bindings_str}"}
+  end
+
+  defp match_result(code, reply), do: %{ok: false, input: code, output: "Error: #{reply.value}"}
 end

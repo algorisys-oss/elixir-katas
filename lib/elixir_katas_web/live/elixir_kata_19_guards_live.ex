@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata19GuardsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @guard_functions [
     %{category: "Type checks", guards: [
       %{name: "is_integer/1", example: "is_integer(42)", description: "Checks if value is an integer", allowed: true},
@@ -130,6 +132,7 @@ defmodule ElixirKatasWeb.ElixirKata19GuardsLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -149,6 +152,7 @@ defmodule ElixirKatasWeb.ElixirKata19GuardsLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Guards</h2>
       <p class="text-sm opacity-70 mb-6">
         Guards are <code class="font-mono bg-base-300 px-1 rounded">when</code> clauses that add extra
@@ -584,6 +588,9 @@ defmodule ElixirKatasWeb.ElixirKata19GuardsLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_scenario", %{"id" => id}, socket) do
     scenario = Enum.find(scenarios(), &(&1.id == id))
 
@@ -632,45 +639,60 @@ defmodule ElixirKatasWeb.ElixirKata19GuardsLive do
 
   defp run_guard_test(socket, code, display) do
     scenario = socket.assigns.selected_scenario
+    clause_count = length(scenario.clauses)
 
-    try do
-      # Build the function clauses as an anonymous function
-      clauses_code =
-        scenario.clauses
-        |> Enum.map(fn clause ->
-          if clause.guard do
-            "  x when #{clause.guard} -> {#{clause.id}, #{clause.body}}"
-          else
-            "  _x -> {#{clause.id}, #{clause.body}}"
-          end
-        end)
-        |> Enum.join("\n")
+    socket =
+      socket
+      |> assign(test_value: display)
+      |> assign(custom_input: display)
+      |> BrowserEval.eval(
+        guard_eval_code(scenario, code),
+        fn socket, reply -> show_result(socket, scenario, display, BrowserEval.clause_result(reply, clause_count)) end,
+        inspect: []
+      )
 
-      eval_code = "fn\n#{clauses_code}\nend.(#{code})"
+    {:noreply, socket}
+  end
 
-      {result, _bindings} = Code.eval_string(eval_code)
-      {clause_id, value} = result
-
-      guard_explain =
-        case Enum.at(scenario.clauses, clause_id) do
-          %{guard: nil} -> "Matched the catch-all clause (no guard)."
-          %{guard: guard} -> "Guard '#{guard}' evaluated to true for input #{display}."
+  # Builds `fn ... end.(value)` from the scenario's clauses. Each clause binds
+  # the parameter name its guard uses (x, temp, age, n).
+  defp guard_eval_code(scenario, code) do
+    clauses_code =
+      scenario.clauses
+      |> Enum.map(fn clause ->
+        if clause.guard do
+          "  #{param_name(clause.head)} when #{clause.guard} -> {#{clause.id}, #{clause.body}}"
+        else
+          "  #{param_name(clause.head)} -> {#{clause.id}, #{clause.body}}"
         end
+      end)
+      |> Enum.join("\n")
 
-      {:noreply,
-       socket
-       |> assign(test_value: display)
-       |> assign(matched_clause: clause_id)
-       |> assign(custom_input: display)
-       |> assign(test_result: %{ok: true, value: inspect(value), guard_explain: guard_explain})}
-    rescue
-      e ->
-        {:noreply,
-         socket
-         |> assign(test_value: display)
-         |> assign(matched_clause: nil)
-         |> assign(custom_input: display)
-         |> assign(test_result: %{ok: false, value: Exception.message(e), guard_explain: nil})}
-    end
+    "fn\n#{clauses_code}\nend.(#{code})"
+  end
+
+  defp param_name(head) do
+    [_, name] = Regex.run(~r/\((\w+)\)/, head)
+    name
+  end
+
+  defp show_result(socket, scenario, display, {:ok, clause_id, value}) do
+    guard_explain =
+      case Enum.at(scenario.clauses, clause_id) do
+        %{guard: nil} -> "Matched the catch-all clause (no guard)."
+        %{guard: guard} -> "Guard '#{guard}' evaluated to true for input #{display}."
+      end
+
+    assign(socket,
+      matched_clause: clause_id,
+      test_result: %{ok: true, value: value, guard_explain: guard_explain}
+    )
+  end
+
+  defp show_result(socket, _scenario, _display, {:error, message}) do
+    assign(socket,
+      matched_clause: nil,
+      test_result: %{ok: false, value: message, guard_explain: nil}
+    )
   end
 end

@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata20DefaultArgumentsLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
   @examples [
     %{
       id: "greet",
@@ -611,14 +613,14 @@ defmodule ElixirKatasWeb.ElixirKata20DefaultArgumentsLive do
     try do
       case args do
         [items_str] ->
-          {items, _} = Code.eval_string(items_str)
+          {:ok, items} = SafeLiteral.parse(items_str)
           {:ok, inspect(Enum.slice(items, 0, 10))}
         [items_str, page_str] ->
-          {items, _} = Code.eval_string(items_str)
+          {:ok, items} = SafeLiteral.parse(items_str)
           {page, _} = Integer.parse(String.trim(page_str))
           {:ok, inspect(Enum.slice(items, (page - 1) * 10, 10))}
         [items_str, page_str, per_page_str] ->
-          {items, _} = Code.eval_string(items_str)
+          {:ok, items} = SafeLiteral.parse(items_str)
           {page, _} = Integer.parse(String.trim(page_str))
           {per_page, _} = Integer.parse(String.trim(per_page_str))
           {:ok, inspect(Enum.slice(items, (page - 1) * per_page, per_page))}

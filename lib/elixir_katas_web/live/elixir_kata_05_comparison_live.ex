@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata05ComparisonLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatas.SafeLiteral
+
   @type_defaults %{
     "integer" => "42",
     "float" => "3.14",
@@ -327,8 +329,8 @@ defmodule ElixirKatasWeb.ElixirKata05ComparisonLive do
   defp parse_value(raw, "list") do
     trimmed = String.trim(raw)
 
-    case Code.eval_string(trimmed) do
-      {val, _} when is_list(val) -> {:ok, val}
+    case SafeLiteral.parse(trimmed) do
+      {:ok, val} when is_list(val) -> {:ok, val}
       _ -> {:error, "Could not parse '#{raw}' as list. Try [1, 2, 3]."}
     end
   rescue
@@ -338,8 +340,8 @@ defmodule ElixirKatasWeb.ElixirKata05ComparisonLive do
   defp parse_value(raw, "tuple") do
     trimmed = String.trim(raw)
 
-    case Code.eval_string(trimmed) do
-      {val, _} when is_tuple(val) -> {:ok, val}
+    case SafeLiteral.parse(trimmed) do
+      {:ok, val} when is_tuple(val) -> {:ok, val}
       _ -> {:error, "Could not parse '#{raw}' as tuple. Try {1, 2}."}
     end
   rescue
@@ -349,8 +351,8 @@ defmodule ElixirKatasWeb.ElixirKata05ComparisonLive do
   defp parse_value(raw, "map") do
     trimmed = String.trim(raw)
 
-    case Code.eval_string(trimmed) do
-      {val, _} when is_map(val) -> {:ok, val}
+    case SafeLiteral.parse(trimmed) do
+      {:ok, val} when is_map(val) -> {:ok, val}
       _ -> {:error, "Could not parse '#{raw}' as map. Try %{a: 1}."}
     end
   rescue

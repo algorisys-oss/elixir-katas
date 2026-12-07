@@ -1,6 +1,8 @@
 defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
   use ElixirKatasWeb, :live_component
 
+  alias ElixirKatasWeb.BrowserEval
+
   @quote_examples [
     %{
       id: "literal",
@@ -86,6 +88,7 @@ defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
   ]
 
   def update(assigns, socket) do
+    socket = BrowserEval.init(socket)
     socket = assign(socket, assigns)
 
     {:ok,
@@ -101,6 +104,7 @@ defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
   def render(assigns) do
     ~H"""
     <div class="p-6">
+      <BrowserEval.runtime_badge eval={@eval} />
       <h2 class="text-2xl font-bold mb-2">Quote &amp; Unquote</h2>
       <p class="text-sm opacity-70 mb-6">
         <code class="font-mono bg-base-300 px-1 rounded">quote</code> converts Elixir code into its
@@ -375,6 +379,9 @@ defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
 
   # Event Handlers
 
+  def handle_event("eval:" <> _ = event, params, socket),
+    do: BrowserEval.handle_event(event, params, socket)
+
   def handle_event("select_quote", %{"id" => id}, socket) do
     example = Enum.find(quote_examples(), &(&1.id == id))
     {:noreply, assign(socket, active_quote: example)}
@@ -394,21 +401,21 @@ defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
   end
 
   def handle_event("run_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(String.trim(code))
+    socket = evaluate_into(socket, :sandbox_result, String.trim(code))
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   def handle_event("quick_sandbox", %{"code" => code}, socket) do
-    result = evaluate_code(code)
+    socket = evaluate_into(socket, :sandbox_result, code)
 
     {:noreply,
      socket
      |> assign(sandbox_code: code)
-     |> assign(sandbox_result: result)}
+}
   end
 
   # Helpers
@@ -426,12 +433,9 @@ defmodule ElixirKatasWeb.ElixirKata72QuoteUnquoteLive do
     ]
   end
 
-  defp evaluate_code(code) do
-    try do
-      {result, _bindings} = Code.eval_string(code)
-      %{ok: true, output: inspect(result, pretty: true, limit: 50)}
-    rescue
-      e -> %{ok: false, output: "Error: #{Exception.message(e)}"}
-    end
+  # Runs the code in the browser when it can (see ElixirKatasWeb.BrowserEval)
+  # and assigns %{ok, ..., output} to `key` when the result arrives.
+  defp evaluate_into(socket, key, code) do
+    BrowserEval.eval_into(socket, key, code, input_key: :input)
   end
 end

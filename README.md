@@ -68,6 +68,29 @@ iex -S mix phx.server
 
 Visit [`localhost:4000`](http://localhost:4000) from your browser.
 
+## Running Learner Code
+
+Learner code runs in the browser, not on the server. The Core Elixir katas
+use a BEAM runtime compiled to WebAssembly ([Popcorn](https://github.com/software-mansion/popcorn)),
+built from `wasm/`. It needs Erlang/OTP 29 and Elixir 1.20 (pinned in
+`wasm/.tool-versions`), separate from the app's own versions:
+
+```bash
+cd wasm && mix build    # writes priv/static/assets/popcorn/ (gitignored)
+```
+
+Build it before `mix assets.deploy`, which refuses to run without it.
+
+The runtime needs a cross-origin isolated page. Where it cannot start (for
+example inside an iframe whose parent page is not isolated), code does not
+run. Two settings open server-side code execution and are on only in
+`config/dev.exs`:
+
+| Setting | Effect |
+|---|---|
+| `:server_eval_fallback` | Runs learner code on the server when the browser runtime cannot start. Any visitor can trigger it. |
+| `:source_editors` | Who may edit and save kata source, which is compiled on the server. In production, set `KATA_SOURCE_EDITORS` to a comma-separated list of emails; the accounts must have confirmed their email. |
+
 ## Project Structure
 
 ```

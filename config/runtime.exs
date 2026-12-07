@@ -21,6 +21,14 @@ if System.get_env("PHX_SERVER") do
 end
 
 if config_env() == :prod do
+  # Emails of the people allowed to edit kata source, which compiles code on
+  # the server. Comma-separated; empty means nobody.
+  config :elixir_katas,
+         :source_editors,
+         (System.get_env("KATA_SOURCE_EDITORS") || "")
+         |> String.split(",", trim: true)
+         |> Enum.map(&String.trim/1)
+
   database_url =
     System.get_env("DATABASE_URL") ||
       raise """

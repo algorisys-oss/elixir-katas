@@ -37,3 +37,6 @@ config :phoenix_live_view,
   enable_expensive_runtime_checks: true
 
 config :elixir_katas, env: :test
+
+# Tests that need these narrower settings change them themselves.
+config :elixir_katas, :source_editors, :all_users
