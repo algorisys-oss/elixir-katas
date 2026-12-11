@@ -39,9 +39,9 @@ defmodule ElixirKatasWeb.Layouts do
     assigns = assign(assigns, :current_kata_id, current_kata_id)
 
     ~H"""
-    <div id="skillzengine-app-root" phx-hook="SkillzEngineBridge" class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
+    <div id="skillzengine-app-root" phx-hook="SkillzEngineBridge" data-se-kata={assigns[:kata_slug]} class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
       <!-- Sidebar -->
-      <div id="sidebar" class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="custom-app">
+      <div id="sidebar" data-se-chrome class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="custom-app">
         <div class="flex-1 overflow-y-auto p-4" phx-hook="ScrollPosition" data-scroll-key="sidebar-nav" id="sidebar-nav">
           <nav class="space-y-1">
             <%= for section <- @lv_sections do %>
@@ -83,7 +83,7 @@ defmodule ElixirKatasWeb.Layouts do
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col overflow-hidden relative">
-        <div class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div data-se-chrome class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <button
             id="sidebar-toggle"
             class="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
@@ -136,9 +136,9 @@ defmodule ElixirKatasWeb.Layouts do
     assigns = assign(assigns, :current_kata_id, current_kata_id)
 
     ~H"""
-    <div id="skillzengine-elixir-root" phx-hook="SkillzEngineBridge" class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
+    <div id="skillzengine-elixir-root" phx-hook="SkillzEngineBridge" data-se-kata={assigns[:kata_slug]} class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
       <!-- Sidebar -->
-      <div id="sidebar" class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="elixir-app">
+      <div id="sidebar" data-se-chrome class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="elixir-app">
         <div class="flex-1 overflow-y-auto p-4" phx-hook="ScrollPosition" data-scroll-key="elixir-sidebar-nav" id="elixir-sidebar-nav">
           <nav class="space-y-1">
             <%= for section <- @sections do %>
@@ -180,7 +180,7 @@ defmodule ElixirKatasWeb.Layouts do
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col overflow-hidden relative">
-        <div class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div data-se-chrome class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <button
             id="elixir-sidebar-toggle"
             class="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
@@ -246,9 +246,9 @@ defmodule ElixirKatasWeb.Layouts do
     assigns = assign(assigns, :implemented, implemented)
 
     ~H"""
-    <div id="skillzengine-phoenix-root" phx-hook="SkillzEngineBridge" class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
+    <div id="skillzengine-phoenix-root" phx-hook="SkillzEngineBridge" data-se-kata={assigns[:kata_slug]} class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
       <!-- Sidebar -->
-      <div id="sidebar" class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="phoenix-app">
+      <div id="sidebar" data-se-chrome class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="phoenix-app">
         <div class="flex-1 overflow-y-auto p-4" phx-hook="ScrollPosition" data-scroll-key="phoenix-sidebar-nav" id="phoenix-sidebar-nav">
           <nav class="space-y-1">
             <%= for section <- @sections do %>
@@ -297,7 +297,7 @@ defmodule ElixirKatasWeb.Layouts do
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col overflow-hidden relative">
-        <div class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div data-se-chrome class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <button
             id="phoenix-sidebar-toggle"
             class="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
@@ -363,9 +363,9 @@ defmodule ElixirKatasWeb.Layouts do
     assigns = assign(assigns, :implemented, implemented)
 
     ~H"""
-    <div id="skillzengine-phoenix-api-root" phx-hook="SkillzEngineBridge" class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
+    <div id="skillzengine-phoenix-api-root" phx-hook="SkillzEngineBridge" data-se-kata={assigns[:kata_slug]} class="flex h-full bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans">
       <!-- Sidebar -->
-      <div id="sidebar" class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="phoenix-api-app">
+      <div id="sidebar" data-se-chrome class="w-64 flex-shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transition-all duration-300 ease-in-out" data-layout-source="phoenix-api-app">
         <div class="flex-1 overflow-y-auto p-4" phx-hook="ScrollPosition" data-scroll-key="phoenix-api-sidebar-nav" id="phoenix-api-sidebar-nav">
           <nav class="space-y-1">
             <%= for section <- @sections do %>
@@ -414,7 +414,7 @@ defmodule ElixirKatasWeb.Layouts do
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col overflow-hidden relative">
-        <div class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div data-se-chrome class="flex items-center h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <button
             id="phoenix-api-sidebar-toggle"
             class="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"

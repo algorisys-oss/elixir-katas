@@ -14,6 +14,7 @@ defmodule ElixirKatasWeb.Router do
     }
     plug :delete_x_frame_options
     plug :put_cross_origin_isolation
+    plug ElixirKatasWeb.Plugs.SkillzEngineDeepLink
     plug :fetch_current_scope_for_user
   end
 
@@ -81,10 +82,13 @@ defmodule ElixirKatasWeb.Router do
     end
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", ElixirKatasWeb do
-  #   pipe_through :api
-  # end
+  # Public, read-only list of katas for embedders (SkillzEngine). JSON, so the
+  # :api pipeline: no session, CSRF or browser headers needed.
+  scope "/", ElixirKatasWeb do
+    pipe_through :api
+
+    get "/kata-catalog.json", KataCatalogController, :index
+  end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:elixir_katas, :dev_routes) do

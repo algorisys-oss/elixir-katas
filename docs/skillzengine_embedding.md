@@ -71,13 +71,12 @@ These are on this side, in `lib/elixir_katas_web/router.ex`:
 ## Related follow-ups (not needed for isolation)
 
 `assets/js/hooks/skillzengine_bridge.js` talks to SkillzEngine with
-`postMessage`. Isolation does not break this, but:
+`postMessage`. Isolation does not break this.
 
-- It sends `KATA_COMPLETED` and `GET_KATA_PROGRESS` with target origin `"*"`,
-  so any page that frames the kata receives them. Use the SkillzEngine origin.
-- It accepts `KATA_PROGRESS_DATA` without checking `event.origin`, so any
-  page that frames the kata can set the learner's progress. Check the origin.
-- SkillzEngine should check `event.origin` on messages from the iframe too.
+Done on 2026-12-10 (see `skillzengine_embedded_mode.md`): the hook sends only
+to the SkillzEngine origin (from `se_api`) instead of `"*"`, and accepts only
+messages from that origin. SkillzEngine checks `event.origin` and
+`event.source` on messages from the iframe.
 
 ## If isolating SkillzEngine is not possible
 

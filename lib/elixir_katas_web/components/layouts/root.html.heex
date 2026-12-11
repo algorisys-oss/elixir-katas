@@ -13,7 +13,23 @@
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <style>
       body { font-family: 'Inter', sans-serif; }
+      /* Embedded in SkillzEngine: it owns navigation, so hide ours. */
+      html[data-se-embedded] [data-se-chrome] { display: none !important; }
     </style>
+    <script>
+      // Runs before first paint, so the hidden chrome never flashes. Embedded
+      // means: inside an iframe that SkillzEngine opened with se_path (kept in
+      // sessionStorage, which survives navigation inside the iframe).
+      (() => {
+        try {
+          const sePath = new URLSearchParams(window.location.search).get("se_path");
+          if (sePath) sessionStorage.setItem("se_path", sePath);
+          if (window.self !== window.top && sessionStorage.getItem("se_path")) {
+            document.documentElement.setAttribute("data-se-embedded", "");
+          }
+        } catch (_e) {}
+      })();
+    </script>
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
     <script>
@@ -37,7 +53,7 @@
     </script>
   </head>
   <body class="h-screen flex flex-col overflow-hidden">
-    <nav class="h-8 w-full relative z-10 flex items-center gap-2 px-3 sm:px-4 shrink-0 bg-gray-800 text-gray-200 text-xs">
+    <nav data-se-chrome class="h-8 w-full relative z-10 flex items-center gap-2 px-3 sm:px-4 shrink-0 bg-gray-800 text-gray-200 text-xs">
       <a href="/" class="flex items-center gap-1 hover:text-white transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
           <path fill-rule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6H3a1 1 0 0 1-.707-1.707l7-7Z" clip-rule="evenodd" />

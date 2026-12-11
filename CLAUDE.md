@@ -40,6 +40,11 @@ Never call `Code.eval_string/1` on anything a learner (or a `phx-value-*` param)
 - `lib/elixir_katas_web/components/layouts.ex` — sidebar layouts per track
 - `lib/elixir_katas_web/components/kata_components.ex` — shared kata_viewer, kata_card
 - `lib/elixir_katas/katas/dynamic_compiler.ex` — runtime compilation for live editing
+- `lib/elixir_katas_web/kata_catalog.ex` — every kata across tracks by slug; served at `/kata-catalog.json`
+
+## Embedded in SkillzEngine
+
+Inside SkillzEngine's iframe the app hides its own navigation (elements marked `data-se-chrome`) and SkillzEngine drives it with `postMessage`. Mark new navigation elements `data-se-chrome`, and keep slugs unique across tracks. See `docs/skillzengine_embedded_mode.md`.
 
 ## Commands
 

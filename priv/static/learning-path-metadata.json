@@ -356,6 +356,57 @@
       ],
       "passing_score": 60,
       "order": 11
+    },
+    {
+      "id": "elixir-phase-12-liveview-lab",
+      "name": "Phase 12: LiveView Lab",
+      "description": "Put LiveView together end to end: architecture, lifecycle callbacks, assigns and events, navigation, function components, flash and uploads, streams and async, real-time streaming, LiveComponents, PubSub & Presence, and JS hooks.",
+      "kata_ids": [
+        "141-architecture",
+        "142-lifecycle",
+        "143-assigns-reactivity",
+        "144-events-bindings",
+        "145-navigation-routing",
+        "146-function-components",
+        "147-errors-flash-uploads",
+        "148-streams-async",
+        "149-realtime-streaming",
+        "150-temporary-assigns",
+        "151-live-components",
+        "152-pubsub-presence",
+        "153-js-hooks-commands"
+      ],
+      "passing_score": 60,
+      "order": 12
+    },
+    {
+      "id": "elixir-phase-13-phoenix-apis",
+      "name": "Phase 13: Phoenix APIs",
+      "description": "Build JSON APIs with Phoenix: REST and the API pipeline, params and status codes, error handling, token/JWT/API-key auth, authorization policies, file transfer, filtering and pagination, rate limiting and CORS, API testing, webhooks and OpenAPI.",
+      "kata_ids": [
+        "00-rest-fundamentals",
+        "01-api-pipeline",
+        "02-resource-routes",
+        "03-params-and-json",
+        "04-status-codes-and-responses",
+        "05-error-handling",
+        "06-bearer-token-auth",
+        "07-jwt-authentication",
+        "08-api-keys",
+        "09-role-based-access",
+        "10-policy-modules",
+        "11-file-uploads",
+        "12-file-downloads-and-streaming",
+        "13-filtering-and-sorting",
+        "14-pagination",
+        "15-rate-limiting",
+        "16-cors-and-security",
+        "17-api-controller-tests",
+        "18-authenticated-endpoint-tests",
+        "19-webhooks-and-openapi"
+      ],
+      "passing_score": 60,
+      "order": 13
     }
   ]
 }
